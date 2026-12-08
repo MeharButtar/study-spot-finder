@@ -1,0 +1,6 @@
+area,name,median_rssi,worst_rssi,pct_good,active_devices,source
+pavilion,Charles B. Bell Jr. Pavilion / East Commons,-62.0,-76.0,81.3,24.0,predicted
+union,Conrad Prebys Aztec Student Union,-55.0,-68.9,95.9,26.0,predicted
+stormhall,Storm Hall,-63.1,-73.7,74.6,,measured+predicted
+charles,Charles Study Spot,-66.0,-80.3,54.5,6.0,predicted
+gmcs,GMCS 1st Floor,-58.0,-72.8,89.0,9.0,predicted
