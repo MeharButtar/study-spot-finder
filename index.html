@@ -195,7 +195,7 @@ const PROFILE = {
   food:     [.20,.30,.45,.75,1.00,.95,.60,.50,.50,.60,.55,.40,.25,.15,.08],
   academic: [.45,.70,.85,.90,.80,.85,.90,.80,.65,.50,.40,.30,.20,.10,.05],
 };
-const WEEKDAY_FACTOR = 1.8, ANCHOR_IDX = 6.5; // Saturday measurements taken 2-3 pm
+const WEEKDAY_FACTOR = 2.6, ANCHOR_IDX = 6.5; // Saturday measurements taken 2-3 pm
 const HOURS = [...Array(15)].map((_,i)=>8+i);
 
 // ---------- state ----------
@@ -211,16 +211,15 @@ function devicesAt(s,h,d=day){
 }
 const level=n=>n<10?["Quiet","p-quiet"]:n<25?["Moderate","p-mod"]:["Busy","p-busy"];
 const sigPct=r=>Math.max(0,Math.min(100,(r+85)/45*100));
-function scoreAt(s,h){const busy=Math.min(100,devicesAt(s,h)/60*100);return Math.round(.7*s.wifi+.3*(100-busy))}
 const fmtH=h=>`${h%12||12} ${h<12?"am":"pm"}`;
 const full=s=>`${s.building} · ${s.name}`.replace(/^(Storm Hall|GMCS|Charles|Student Union|Bell Pavilion) · /,"");
 
 // ---------- render ----------
 const $=id=>document.getElementById(id);
-function ranked(){return SPOTS.map(s=>({...s,score:scoreAt(s,hour),now:devicesAt(s,hour)})).sort((a,b)=>b.score-a.score)}
+function ranked(){return SPOTS.map(s=>({...s,now:devicesAt(s,hour)})).sort((a,b)=>b.rssi-a.rssi)}
 
 function renderBest(list){
-  const b=list[0],[lv,cls]=level(b.now);
+  const b=list.find(s=>s.now<25)||list[0],[lv,cls]=level(b.now);
   $("best").innerHTML=`<div class="thumb"><img src="${b.img}" alt="${full(b)} heatmap"></div>
   <div class="body"><div class="eyebrow">Best spot · ${day==="weekday"?"weekday":"Saturday"} ${fmtH(hour)}</div>
   <h2>${full(b)}</h2>
@@ -231,14 +230,13 @@ function renderBest(list){
 }
 function renderGrid(list){
   const show=list.filter(s=>filter==="all"||(filter==="campus"?!["Love Library","Library Addition"].includes(s.building):filter==="quiet"?s.now<10:s.building===filter));
-  $("grid").innerHTML=show.map(s=>{const [lv,cls]=level(s.now);const r=list.indexOf(s)+1;return `
+  $("grid").innerHTML=show.map(s=>{const [lv,cls]=level(s.now);return `
   <article class="card" data-id="${s.id}" tabindex="0">
-    <div class="thumb"><img src="${s.img}" alt="${full(s)} heatmap" loading="lazy"><span class="rankbadge">#${r}</span></div>
+    <div class="thumb"><img src="${s.img}" alt="${full(s)} heatmap" loading="lazy"></div>
     <div class="body">
       <div><h3>${s.name}</h3><div class="bld">${s.building}</div></div>
       <div class="sig"><div class="bar"><i style="width:${sigPct(s.rssi)}%"></i></div><b>${s.rssi} dBm</b></div>
       <div class="row"><span class="pill ${cls}">${lv} · ${Math.round(s.now)}</span><span class="tag">${s.source}</span></div>
-      <div class="row"><span class="tag">Study score</span><span class="score">${s.score}<small>/100</small></span></div>
     </div></article>`}).join("")||`<p style="color:var(--mute)">No spots match right now.</p>`;
   document.querySelectorAll(".card").forEach(c=>{c.onclick=()=>openSpot(c.dataset.id);c.onkeydown=e=>{if(e.key==="Enter")openSpot(c.dataset.id)}});
 }
@@ -261,7 +259,7 @@ function chartSVG(s){
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Active devices by hour">${g}</svg>`;
 }
 function openSpot(id,keep){
-  const s={...SPOTS.find(x=>x.id===id)};s.now=devicesAt(s,hour);s.score=scoreAt(s,hour);
+  const s={...SPOTS.find(x=>x.id===id)};s.now=devicesAt(s,hour);
   const [lv,cls]=level(s.now),vals=HOURS.map(h=>devicesAt(s,h));
   const busyIdx=vals.map((v,i)=>v>=10?i:-1).filter(i=>i>=0);
   let quiet=null;
@@ -276,7 +274,7 @@ function openSpot(id,keep){
       <div class="stat"><div class="num">${s.rssi}</div><div class="lab">Median dBm</div></div>
       <div class="stat"><div class="num">${s.worst}</div><div class="lab">Weakest dBm</div></div>
       <div class="stat"><div class="num">${Math.round(s.now)}</div><div class="lab">Devices at ${fmtH(hour)}</div></div>
-      <div class="stat"><div class="num">${s.score}</div><div class="lab">Study score</div></div>
+      <div class="stat"><div class="num">${Math.round(Math.max(...vals))}</div><div class="lab">Peak devices</div></div>
     </div>
     <div class="chartcard"><h3>Busyness by hour</h3><div class="sub">${day==="weekday"?"Weekday":"Saturday"} · active devices on nearby access points · projected</div>${chartSVG(s)}</div>
     <div class="tip">Peak around <b>${fmtH(peak)}</b>. ${quiet?`Quietest stretch: <b>${quiet}</b>.`:"Busy most of the day; go early."} Right now: <span class="pill ${cls}">${lv}</span></div>
